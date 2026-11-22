@@ -1,14 +1,32 @@
 services:
-  wal-retention-api:
+  # One-shot seed: generate a deterministic sample WAL archive into the
+  # shared volume (idempotent — existing segments are left untouched).
+  archive-seed:
     build: .
-    image: wal-retention-rehearsal:1.0.0
-    container_name: wal-retention-api
+    image: wal-archive-prefetch:1.0.0
+    container_name: wal-archive-seed
+    command: ["python", "-m", "app.sample_archive", "--dir", "/archive", "--segments", "14"]
+    volumes:
+      - wal_archive:/archive
+    restart: "no"
+
+  wal-archive-api:
+    build: .
+    image: wal-archive-prefetch:1.0.0
+    container_name: wal-archive-api
+    depends_on:
+      archive-seed:
+        condition: service_completed_successfully
+    environment:
+      WAL_ARCHIVE_DIR: /archive
+      WAL_CACHE_DIR: /data/cache
+      WAL_SEGMENT_SIZE: "16777216"
+      WAL_CACHE_SEGMENTS: "4"
+    volumes:
+      - wal_archive:/archive:ro   # the archive is strictly read-only
+      - wal_cache:/data
     ports:
       - "8000:8000"
-    environment:
-      WAL_REHEARSAL_DB: /data/wal_retention.db
-    volumes:
-      - wal_retention_data:/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
@@ -17,4 +35,5 @@ services:
       retries: 5
 
 volumes:
-  wal_retention_data:
+  wal_archive:
+  wal_cache:

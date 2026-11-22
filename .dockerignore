@@ -4,6 +4,8 @@ __pycache__
 *.pyc
 .pytest_cache
 data
+sample_archive
+archive
 *.db
 *.db-wal
 *.db-shm
@@ -11,3 +13,4 @@ scripts
 tests
 .gitignore
 README.md
+requirements-dev.txt

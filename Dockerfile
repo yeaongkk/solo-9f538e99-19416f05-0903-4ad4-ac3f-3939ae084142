@@ -2,7 +2,10 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    WAL_REHEARSAL_DB=/data/wal_retention.db
+    WAL_ARCHIVE_DIR=/archive \
+    WAL_CACHE_DIR=/data/cache \
+    WAL_SEGMENT_SIZE=16777216 \
+    WAL_CACHE_SEGMENTS=8
 
 WORKDIR /app
 
@@ -11,8 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN mkdir -p /data
-VOLUME ["/data"]
+RUN mkdir -p /data /archive
 
 EXPOSE 8000
 

@@ -1,4 +1,4 @@
-"""LSN (Log Sequence Number) parsing and WAL segment arithmetic.
+"""LSN (Log Sequence Number) parsing, formatting and segment arithmetic.
 
 PostgreSQL represents an LSN as ``X/YYZZZZZZ`` (hex).  A WAL segment is a
 contiguous, fixed-size range of LSNs.  With the default 16 MiB segment size a
@@ -53,33 +53,3 @@ def validate_segment_size(size: int) -> None:
         )
     if size & (size - 1) != 0:
         raise ValueError("segment_size must be a power of two")
-
-
-def segment_start(lsn: int, segment_size: int) -> int:
-    """Return the first LSN of the segment that contains ``lsn``."""
-    return lsn - (lsn % segment_size)
-
-
-def next_segment_start(lsn: int, segment_size: int) -> int:
-    """Return the first LSN of the segment after the one containing ``lsn``."""
-    return segment_start(lsn, segment_size) + segment_size
-
-
-def highest_reclaimable_segment_start(
-    cutoff_lsn: int, segment_size: int
-) -> int | None:
-    """Highest segment whose *entire* range is below ``cutoff_lsn``.
-
-    A segment is fully reclaimable only when its end LSN (``start + size``) is
-    not greater than the cutoff.  When no complete segment qualifies, ``None``
-    is returned – the caller must keep every segment in the current snapshot.
-    """
-    if cutoff_lsn < segment_size:
-        return None
-    # Floor to the segment grid, then drop one more segment whenever the
-    # cutoff lands exactly on a boundary: the segment *ending* at the cutoff
-    # is still in use by whichever protection point sits on that LSN.
-    candidate = (cutoff_lsn // segment_size - 1) * segment_size
-    if candidate < 0:
-        return None
-    return candidate
